@@ -49,6 +49,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.lagradost.cloudstream3.APIHolder.getApiFromNameNull
 import com.lagradost.cloudstream3.CloudStreamApp
+import com.lagradost.cloudstream3.CloudStreamApp.Companion.getKey
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.LoadResponse
@@ -139,6 +140,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import java.io.Serializable
+import java.security.MessageDigest
 import java.util.Calendar
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -152,6 +154,7 @@ class GeneratorPlayer : FullScreenPlayer() {
         const val CHANNEL_ID = 7340
         const val STOP_ACTION = "stopcs3"
         private const val DEFAULT_AUTO_SKIP_COUNTDOWN_SECONDS = 5
+        private const val SUBTITLE_MEDIA_PREFERENCES = "subtitle_auto_select_by_media"
 
         private val generators = ConcurrentHashMap<String, VideoGenerator<*>>()
         fun newInstance(
@@ -202,6 +205,31 @@ class GeneratorPlayer : FullScreenPlayer() {
                 } ?: episode
             }
 
+    /**
+     * Creates a stable per-episode key. The generator ID is the same ID used by watch progress,
+     * while the title and episode coordinates protect against providers reusing IDs.
+     */
+    private fun subtitlePreferenceStorageKey(): String? {
+        val state = viewModel.state.generatorState ?: return null
+        val mediaId = state.id ?: return null
+        val metadata = getMetaData()
+        val identity = listOf(
+            metadata.name.orEmpty().trim().lowercase(),
+            mediaId.toString(),
+            metadata.season?.toString().orEmpty(),
+            metadata.episode?.toString().orEmpty()
+        ).joinToString("|")
+
+        val digest = MessageDigest.getInstance("SHA-256").digest(identity.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    }
+
+    private fun preferredSubtitleLanguageForCurrentMedia(): String {
+        val key = subtitlePreferenceStorageKey()
+        return key?.let { getKey<String>(SUBTITLE_MEDIA_PREFERENCES, it) }
+            ?: getAutoSelectLanguageTagIETF()
+    }
+
     private fun setSubtitles(subtitle: SubtitleData?, userInitiated: Boolean): Boolean {
         // If subtitle is changed and user initiated -> Save the language
         if (subtitle != currentSelectedSubtitles && userInitiated) {
@@ -214,6 +242,9 @@ class GeneratorPlayer : FullScreenPlayer() {
             if (subtitleLanguageTagIETF != null) {
                 Log.i(TAG, "Set SUBTITLE_AUTO_SELECT_KEY to '$subtitleLanguageTagIETF'")
                 setKey(SUBTITLE_AUTO_SELECT_KEY, subtitleLanguageTagIETF)
+                subtitlePreferenceStorageKey()?.let { key ->
+                    setKey(SUBTITLE_MEDIA_PREFERENCES, key, subtitleLanguageTagIETF)
+                }
                 preferredAutoSelectSubtitles = subtitleLanguageTagIETF
             }
         }
@@ -538,6 +569,9 @@ class GeneratorPlayer : FullScreenPlayer() {
         // load player
         context?.let { ctx ->
             val (url, uri) = link
+            if (!sameEpisode) {
+                preferredAutoSelectSubtitles = preferredSubtitleLanguageForCurrentMedia()
+            }
             val subtitles = viewModel.state.subtitles
             player.loadPlayer(
                 ctx,
@@ -1899,6 +1933,15 @@ class GeneratorPlayer : FullScreenPlayer() {
     private fun autoSelectSubtitles() {
         //Log.i(TAG, "autoSelectSubtitles")
         safe {
+            // An empty preference means the user explicitly disabled subtitles for this title.
+            // Do not silently turn downloaded subtitles back on in that case.
+            if (preferredAutoSelectSubtitles.isNullOrEmpty()) {
+                if (player.getCurrentPreferredSubtitle() != null) {
+                    setSubtitles(null, false)
+                    player.saveData()
+                }
+                return@safe
+            }
             if (!autoSelectFromSettings()) {
                 autoSelectFromDownloads()
             }
@@ -2466,7 +2509,7 @@ class GeneratorPlayer : FullScreenPlayer() {
 
         sync.updateUserData()
 
-        preferredAutoSelectSubtitles = getAutoSelectLanguageTagIETF()
+        preferredAutoSelectSubtitles = preferredSubtitleLanguageForCurrentMedia()
 
         val selectedLink = currentSelectedLink
         if (selectedLink == null) {
