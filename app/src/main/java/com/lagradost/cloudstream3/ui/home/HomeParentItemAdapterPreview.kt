@@ -879,7 +879,6 @@ class HomeParentItemAdapterPreview(
                     toggleListHolder?.isGone = visible.isEmpty()
                 }
             }
-            viewModel.loadWatchHistory()
         }
     }
 }
