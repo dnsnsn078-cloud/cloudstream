@@ -141,6 +141,8 @@ import com.lagradost.cloudstream3.utils.AppContextUtils.updateHasTrailers
 import com.lagradost.cloudstream3.utils.BackPressedCallbackHelper.attachBackPressedCallback
 import com.lagradost.cloudstream3.utils.BackPressedCallbackHelper.detachBackPressedCallback
 import com.lagradost.cloudstream3.utils.BackupUtils.backup
+import com.lagradost.cloudstream3.utils.BatteryOptimizationChecker.isAppRestricted
+import com.lagradost.cloudstream3.utils.BatteryOptimizationChecker.showBatteryOptimizationDialog
 import com.lagradost.cloudstream3.utils.BackupUtils.setUpBackup
 import com.lagradost.cloudstream3.utils.BiometricAuthenticator.BiometricCallback
 import com.lagradost.cloudstream3.utils.BiometricAuthenticator.biometricPrompt
@@ -648,6 +650,21 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
         super.onResume()
         afterPluginsLoadedEvent += ::onAllPluginsLoaded
         setActivityInstance(this)
+
+        // Prompt once on phones; the existing Battery setting remains available if declined.
+        if (isLayout(PHONE)) {
+            val batteryPromptKey = "background_playback_battery_prompt_shown"
+            val preferences = PreferenceManager.getDefaultSharedPreferences(this)
+            if (!preferences.getBoolean(batteryPromptKey, false)) {
+                preferences.edit { putBoolean(batteryPromptKey, true) }
+                window.decorView.post {
+                    if (!isFinishing && isAppRestricted(this)) {
+                        showBatteryOptimizationDialog()
+                    }
+                }
+            }
+        }
+
         try {
             if (isCastApiAvailable()) {
                 mSessionManager?.addSessionManagerListener(mSessionManagerListener)
