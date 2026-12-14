@@ -51,6 +51,7 @@ import com.lagradost.cloudstream3.utils.DataStoreHelper.getLastWatched
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getResultWatchState
 import com.lagradost.cloudstream3.utils.DataStoreHelper.getViewPos
 import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
@@ -168,6 +169,7 @@ class HomeViewModel : ViewModel() {
 
     private val _resumeWatching = MutableLiveData<List<SearchResponse>>()
     private val _history = MutableLiveData<List<SearchResponse>>()
+    private var historyLoadJob: Job? = null
     private val _recommendations = MutableLiveData<List<SearchResponse>>()
     private val _preview = MutableLiveData<Resource<Pair<Boolean, List<LoadResponse>>>>()
     private val previewResponses = CopyOnWriteArrayList<LoadResponse>()
@@ -178,26 +180,32 @@ class HomeViewModel : ViewModel() {
     val recommendations: LiveData<List<SearchResponse>> = _recommendations
     val preview: LiveData<Resource<Pair<Boolean, List<LoadResponse>>>> = _preview
 
-    fun loadWatchHistory() = viewModelScope.launchSafe {
-        val watched = getWatchHistory()
-        _history.postValue(watched)
-        val recommendationSeeds = (getResumeWatching().orEmpty() + watched).distinctBy { it.url }
-        val recommended = withContext(Dispatchers.IO) {
-            val suggestions = mutableListOf<SearchResponse>()
-            for (item in recommendationSeeds.take(5)) {
-                try {
-                    val api = getApiFromNameNull(item.apiName) ?: continue
-                    val loaded = APIRepository(api).load(item.url)
-                    if (loaded is Resource.Success) suggestions.addAll(loaded.value.recommendations.orEmpty())
-                } catch (error: Exception) {
-                    logError(error)
+    fun loadWatchHistory() {
+        if (historyLoadJob?.isActive == true) return
+        historyLoadJob = viewModelScope.launchSafe {
+            val watched = getWatchHistory()
+            _history.postValue(watched)
+            val recommendationSeeds = (getResumeWatching().orEmpty() + watched).distinctBy { it.url }
+            val recommended = withContext(Dispatchers.IO) {
+                val suggestions = mutableListOf<SearchResponse>()
+                for (item in recommendationSeeds.take(5)) {
+                    try {
+                        val api = getApiFromNameNull(item.apiName) ?: continue
+                        val loaded = APIRepository(api).load(item.url)
+                        if (loaded is Resource.Success) {
+                            suggestions.addAll(loaded.value.recommendations.orEmpty())
+                        }
+                    } catch (error: Exception) {
+                        if (error is CancellationException) throw error
+                        logError(error)
+                    }
                 }
+                val watchedUrls = recommendationSeeds.mapTo(hashSetOf()) { it.url }
+                suggestions.asSequence().filterNot { it.url in watchedUrls }
+                    .distinctBy { it.url }.take(20).toList()
             }
-            val watchedUrls = recommendationSeeds.mapTo(hashSetOf()) { it.url }
-            suggestions.asSequence().filterNot { it.url in watchedUrls }
-                .distinctBy { it.url }.take(20).toList()
+            _recommendations.postValue(recommended)
         }
-        _recommendations.postValue(recommended)
     }
 
     fun deleteWatchHistory() {
