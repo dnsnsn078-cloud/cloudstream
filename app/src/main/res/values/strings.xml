@@ -340,8 +340,9 @@
     <string name="dont_show_again">Don\'t show again</string>
     <string name="skip_update">Skip this Update</string>
     <string name="update">Update</string>
-    <string name="watch_quality_pref">Preferred watch quality (WiFi)</string>
-    <string name="watch_quality_pref_data">Preferred watch quality (Mobile Data)</string>
+    <string name="watch_quality_pref">Preferred video resolution (Wi-Fi)</string>
+    <string name="watch_quality_pref_data">Preferred video resolution (Mobile Data)</string>
+    <string name="watch_quality_pref_summary">The player chooses the best available stream at or below this resolution and falls back to a lower resolution when needed.</string>
     <string name="limit_title">Video player title max chars</string>
     <string name="limit_title_rez">Show player information</string>
     <string name="video_buffer_size_settings">Video buffer size</string>
