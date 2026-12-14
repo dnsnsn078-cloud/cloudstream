@@ -156,6 +156,8 @@ object ResultFragment {
                     putInt(SEASON_BUNDLE, card.season)
                 if (card.episode != null)
                     putInt(EPISODE_BUNDLE, card.episode)
+                if (startValue == null && card.id != null)
+                    putInt(START_VALUE_BUNDLE, card.id!!)
             }
             putInt(START_ACTION_BUNDLE, startAction)
             if (startValue != null)
