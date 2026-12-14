@@ -211,11 +211,12 @@ class GeneratorPlayer : FullScreenPlayer() {
      */
     private fun subtitlePreferenceStorageKey(): String? {
         val state = viewModel.state.generatorState ?: return null
-        val mediaId = state.id ?: return null
+        val mediaId = state.id
         val metadata = getMetaData()
+        if (mediaId == null && metadata.name.isNullOrBlank()) return null
         val identity = listOf(
             metadata.name.orEmpty().trim().lowercase(),
-            mediaId.toString(),
+            mediaId?.toString().orEmpty(),
             metadata.season?.toString().orEmpty(),
             metadata.episode?.toString().orEmpty()
         ).joinToString("|")
