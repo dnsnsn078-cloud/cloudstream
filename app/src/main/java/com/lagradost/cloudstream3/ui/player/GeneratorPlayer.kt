@@ -241,9 +241,11 @@ class GeneratorPlayer : FullScreenPlayer() {
 
             if (subtitleLanguageTagIETF != null) {
                 Log.i(TAG, "Set SUBTITLE_AUTO_SELECT_KEY to '$subtitleLanguageTagIETF'")
-                setKey(SUBTITLE_AUTO_SELECT_KEY, subtitleLanguageTagIETF)
-                subtitlePreferenceStorageKey()?.let { key ->
-                    setKey(SUBTITLE_MEDIA_PREFERENCES, key, subtitleLanguageTagIETF)
+                val mediaKey = subtitlePreferenceStorageKey()
+                if (mediaKey == null) {
+                    setKey(SUBTITLE_AUTO_SELECT_KEY, subtitleLanguageTagIETF)
+                } else {
+                    setKey(SUBTITLE_MEDIA_PREFERENCES, mediaKey, subtitleLanguageTagIETF)
                 }
                 preferredAutoSelectSubtitles = subtitleLanguageTagIETF
             }
