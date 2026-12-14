@@ -659,7 +659,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 preferences.edit { putBoolean(batteryPromptKey, true) }
                 window.decorView.post {
                     if (!isFinishing && isAppRestricted(this)) {
-                        showBatteryOptimizationDialog()
+                        this.showBatteryOptimizationDialog()
                     }
                 }
             }
