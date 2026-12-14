@@ -1,20 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#3d50fa</color>
+    <color name="colorPrimary">#F4F6FA</color>
     <color name="colorPrimarySecond">@color/colorPrimary</color>
-    <color name="colorSearch">#303135</color> <!--#3444D1 @color/itemBackground-->
-    <color name="colorOngoing">#F53B66</color> <!--FF8181-->
-    <color name="colorPrimaryDark">#3700B3</color>
-    <color name="colorAccent">#3b65f5</color> <!-- 818fff-->
-
-    <color name="primaryGrayBackground">#2B2C30</color> <!--0f0f10 0E0E10 303135 2B2C30-->
-    <color name="primaryBlackBackground">#111111</color> <!--1C1C20 191a1f 19181E 202125 1C1C20-->
-    <color name="iconGrayBackground">#1C1C20</color> <!--141419 202125-->
-    <color name="boxItemBackground">#161616</color> <!-- 17171B 1B1B20-->
-
-    <color name="textColor">#e9eaee</color> <!--FFF-->
-    <color name="grayTextColor">#9ba0a4</color> <!-- 5e5f62-->
-    <color name="grayShimmer">#DCDCDC</color> <!-- 5e5f62-->
+    <color name="colorSearch">#1D242E</color>
+    <color name="colorOngoing">#B7C8DA</color>
+    <color name="colorPrimaryDark">#090C11</color>
+    <color name="colorAccent">#B7C8DA</color>
+    <color name="primaryGrayBackground">#171D26</color>
+    <color name="primaryBlackBackground">#090C11</color>
+    <color name="iconGrayBackground">#121821</color>
+    <color name="boxItemBackground">#10161F</color>
+    <color name="textColor">#F4F6FA</color>
+    <color name="grayTextColor">#A2ACB9</color>
+    <color name="grayShimmer">#343D49</color>
 
     <color name="searchColorTransparent">#1AFFFFFF</color> <!--DADADA-->
     <color name="transparent">#00000000</color>

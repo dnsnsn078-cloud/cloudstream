@@ -25,6 +25,7 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.activityViewModels
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.SimpleItemAnimator
 import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.getActivity
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -659,6 +660,11 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        homeViewModel.loadWatchHistory()
+    }
+
     override fun fixLayout(view: View) {
         fixSystemBarsPadding(
             view,
@@ -696,6 +702,8 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                 homeViewModel, accountViewModel
             )
             homeMasterRecycler.setRecycledViewPool(ParentItemAdapter.sharedPool)
+            homeMasterRecycler.setHasFixedSize(true)
+            (homeMasterRecycler.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
             homeMasterRecycler.adapter = homeMasterAdapter
 
             homeApiFab.isVisible = isLayout(PHONE)

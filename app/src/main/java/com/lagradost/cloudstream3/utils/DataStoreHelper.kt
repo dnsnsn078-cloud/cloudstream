@@ -54,6 +54,8 @@ const val RESULT_WATCH_STATE_DATA = "result_watch_state_data"
 const val RESULT_SUBSCRIBED_STATE_DATA = "result_subscribed_state_data"
 const val RESULT_FAVORITES_STATE_DATA = "result_favorites_state_data"
 const val RESULT_RESUME_WATCHING = "result_resume_watching_2" // Changed due to id changes
+const val RESULT_WATCH_HISTORY = "result_watch_history"
+const val SUBTITLE_LANGUAGE_BY_MEDIA = "subtitle_language_by_media"
 const val RESULT_RESUME_WATCHING_OLD = "result_resume_watching"
 const val RESULT_RESUME_WATCHING_HAS_MIGRATED = "result_resume_watching_migrated"
 const val RESULT_EPISODE = "result_episode"
@@ -616,6 +618,53 @@ object DataStoreHelper {
         )
     }
 
+    fun setWatchHistory(parentId: Int?, episodeId: Int?, episode: Int?, season: Int?, isFromDownload: Boolean = false) {
+        if (parentId == null) return
+        val previous = getWatchHistory(parentId)
+        if (previous != null && previous.episodeId == episodeId &&
+            previous.episode == episode && previous.season == season
+        ) return
+        setKey(
+            "$currentAccount/$RESULT_WATCH_HISTORY",
+            parentId.toString(),
+            DownloadObjects.ResumeWatching(
+                parentId, episodeId, episode, season,
+                System.currentTimeMillis(), isFromDownload,
+            )
+        )
+    }
+
+    fun getAllWatchHistoryIds(): List<Int>? {
+        val folder = "$currentAccount/$RESULT_WATCH_HISTORY"
+        return getKeys(folder)?.mapNotNull { it.removePrefix("$folder/").toIntOrNull() }
+    }
+
+    fun getWatchHistory(parentId: Int?): DownloadObjects.ResumeWatching? {
+        if (parentId == null) return null
+        return getKey<DownloadObjects.ResumeWatching>(
+            "$currentAccount/$RESULT_WATCH_HISTORY", parentId.toString()
+        )
+    }
+
+    fun removeWatchHistory(parentId: Int?) {
+        if (parentId != null) removeKey("$currentAccount/$RESULT_WATCH_HISTORY", parentId.toString())
+    }
+
+    fun deleteAllWatchHistory() {
+        removeKeys("$currentAccount/$RESULT_WATCH_HISTORY")
+    }
+
+    fun getSubtitleLanguageForMedia(mediaId: Int?): String? {
+        if (mediaId == null) return null
+        return getKey<String>("$currentAccount/$SUBTITLE_LANGUAGE_BY_MEDIA", mediaId.toString(), null)
+    }
+
+    fun setSubtitleLanguageForMedia(mediaId: Int?, languageTag: String) {
+        if (mediaId != null) {
+            setKey("$currentAccount/$SUBTITLE_LANGUAGE_BY_MEDIA", mediaId.toString(), languageTag)
+        }
+    }
+
     private fun getLastWatchedOld(id: Int?): DownloadObjects.ResumeWatching? {
         if (id == null) return null
         return getKey<DownloadObjects.ResumeWatching>(
@@ -712,6 +761,7 @@ object DataStoreHelper {
      * If nextEpisode is not specified it will not be able to set the next episode as resumable if progress > NEXT_WATCH_EPISODE_PERCENTAGE
      */
     fun setViewPosAndResume(id: Int?, position: Long, duration: Long, currentEpisode: Any?, nextEpisode: Any?) {
+        if (duration <= 0L) return
         val newData = listOf(id,position,duration,currentEpisode,nextEpisode)
         if(newData == oldData) {
             return
@@ -735,10 +785,15 @@ object DataStoreHelper {
             // remove last watched as it is the last episode and you have watched too much
             when (val newMeta = currentEpisode) {
                 is ResultEpisode -> {
+                    setWatchHistory(newMeta.parentId, newMeta.id, newMeta.episode, newMeta.season)
                     removeLastWatched(newMeta.parentId)
                 }
 
                 is ExtractorUri -> {
+                    setWatchHistory(
+                        newMeta.parentId, newMeta.id, newMeta.episode, newMeta.season,
+                        isFromDownload = true
+                    )
                     removeLastWatched(newMeta.parentId)
                 }
             }

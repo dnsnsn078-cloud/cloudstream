@@ -193,6 +193,13 @@ class GeneratorPlayer : FullScreenPlayer() {
     private var isNextEpisode: Boolean = false // this is used to reset the watch time
 
     private var preferredAutoSelectSubtitles: String? = null // null means do nothing, "" means none
+
+    private fun getSubtitlePreferenceId(): Int? = when (val meta = currentMeta) {
+        is ResultEpisode -> meta.id
+        is ExtractorUri -> meta.id ?: meta.parentId
+        else -> viewModel.state.generatorState?.id
+    }
+
     private val allMeta: List<ResultEpisode>?
         get() = viewModel.state.generatorState?.allMeta?.filterIsInstance<ResultEpisode>()
             ?.map { episode ->
@@ -214,6 +221,7 @@ class GeneratorPlayer : FullScreenPlayer() {
             if (subtitleLanguageTagIETF != null) {
                 Log.i(TAG, "Set SUBTITLE_AUTO_SELECT_KEY to '$subtitleLanguageTagIETF'")
                 setKey(SUBTITLE_AUTO_SELECT_KEY, subtitleLanguageTagIETF)
+                DataStoreHelper.setSubtitleLanguageForMedia(getSubtitlePreferenceId(), subtitleLanguageTagIETF)
                 preferredAutoSelectSubtitles = subtitleLanguageTagIETF
             }
         }
@@ -538,6 +546,11 @@ class GeneratorPlayer : FullScreenPlayer() {
         // load player
         context?.let { ctx ->
             val (url, uri) = link
+            if (!sameEpisode) {
+                preferredAutoSelectSubtitles =
+                    DataStoreHelper.getSubtitleLanguageForMedia(getSubtitlePreferenceId())
+                        ?: getAutoSelectLanguageTagIETF()
+            }
             val subtitles = viewModel.state.subtitles
             player.loadPlayer(
                 ctx,
@@ -2466,7 +2479,9 @@ class GeneratorPlayer : FullScreenPlayer() {
 
         sync.updateUserData()
 
-        preferredAutoSelectSubtitles = getAutoSelectLanguageTagIETF()
+        preferredAutoSelectSubtitles =
+            DataStoreHelper.getSubtitleLanguageForMedia(getSubtitlePreferenceId())
+                ?: getAutoSelectLanguageTagIETF()
 
         val selectedLink = currentSelectedLink
         if (selectedLink == null) {
