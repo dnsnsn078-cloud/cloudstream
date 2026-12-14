@@ -107,6 +107,29 @@ class HomeViewModel : ViewModel() {
             }
             return resumeWatchingResult
         }
+
+        suspend fun getWatchHistory(): List<DataStoreHelper.ResumeWatchingResult> {
+            val history = withContext(Dispatchers.IO) {
+                DataStoreHelper.getAllWatchHistoryIds()
+                    ?.mapNotNull { DataStoreHelper.getWatchHistory(it) }
+                    ?.sortedByDescending { it.updateTime }.orEmpty()
+            }
+            return withContext(Dispatchers.IO) {
+                history.mapNotNull { entry ->
+                    val cached = getKey<DownloadObjects.DownloadHeaderCached>(
+                        DOWNLOAD_HEADER_CACHE, entry.parentId.toString()
+                    ) ?: getKey<DownloadObjects.DownloadHeaderCached>(
+                        DOWNLOAD_HEADER_CACHE_BACKUP, entry.parentId.toString()
+                    )?.also { setKey(DOWNLOAD_HEADER_CACHE, entry.parentId.toString(), it) }
+                        ?: return@mapNotNull null
+                    DataStoreHelper.ResumeWatchingResult(
+                        cached.name, cached.url, cached.apiName, cached.type, cached.poster,
+                        null, entry.parentId, entry.parentId, entry.episode, entry.season,
+                        entry.isFromDownload
+                    )
+                }
+            }
+        }
     }
 
     fun deleteResumeWatching() {
@@ -144,12 +167,44 @@ class HomeViewModel : ViewModel() {
     val bookmarks: LiveData<Pair<Boolean, List<SearchResponse>>> = _bookmarks
 
     private val _resumeWatching = MutableLiveData<List<SearchResponse>>()
+    private val _history = MutableLiveData<List<SearchResponse>>()
+    private val _recommendations = MutableLiveData<List<SearchResponse>>()
     private val _preview = MutableLiveData<Resource<Pair<Boolean, List<LoadResponse>>>>()
     private val previewResponses = CopyOnWriteArrayList<LoadResponse>()
     private val previewResponsesAdded = mutableSetOf<String>()
 
     val resumeWatching: LiveData<List<SearchResponse>> = _resumeWatching
+    val history: LiveData<List<SearchResponse>> = _history
+    val recommendations: LiveData<List<SearchResponse>> = _recommendations
     val preview: LiveData<Resource<Pair<Boolean, List<LoadResponse>>>> = _preview
+
+    fun loadWatchHistory() = viewModelScope.launchSafe {
+        val watched = getWatchHistory()
+        _history.postValue(watched)
+        val recommendationSeeds = (getResumeWatching().orEmpty() + watched).distinctBy { it.url }
+        val recommended = withContext(Dispatchers.IO) {
+            val suggestions = mutableListOf<SearchResponse>()
+            for (item in recommendationSeeds.take(5)) {
+                try {
+                    val api = getApiFromNameNull(item.apiName) ?: continue
+                    val loaded = APIRepository(api).load(item.url)
+                    if (loaded is Resource.Success) suggestions.addAll(loaded.value.recommendations.orEmpty())
+                } catch (error: Exception) {
+                    logError(error)
+                }
+            }
+            val watchedUrls = recommendationSeeds.mapTo(hashSetOf()) { it.url }
+            suggestions.asSequence().filterNot { it.url in watchedUrls }
+                .distinctBy { it.url }.take(20).toList()
+        }
+        _recommendations.postValue(recommended)
+    }
+
+    fun deleteWatchHistory() {
+        DataStoreHelper.deleteAllWatchHistory()
+        _history.postValue(emptyList())
+        _recommendations.postValue(emptyList())
+    }
 
     private fun loadResumeWatching() = viewModelScope.launchSafe {
         val resumeWatchingResult = getResumeWatching()
@@ -491,6 +546,7 @@ class HomeViewModel : ViewModel() {
     fun reloadStored() {
         loadResumeWatching()
         loadStoredData()
+        loadWatchHistory()
     }
 
     fun click(load: LoadClickCallback) {

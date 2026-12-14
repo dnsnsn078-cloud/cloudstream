@@ -7,6 +7,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.SimpleItemAnimator
 import androidx.viewbinding.ViewBinding
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.R
@@ -119,6 +120,10 @@ open class ParentItemAdapter(
                     submitIncomparableList(item.list.list)
                 }
             }
+
+            homeChildRecyclerview.setHasFixedSize(true)
+            (homeChildRecyclerview.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
+            homeChildRecyclerview.clearOnScrollListeners()
 
             homeChildRecyclerview.setLinearListLayout(
                 isHorizontal = true,

@@ -144,6 +144,8 @@ class HomeParentItemAdapterPreview(
                     "bookmarkRecyclerView",
                     bookmarkRecyclerView.layoutManager?.onSaveInstanceState()
                 )
+                putParcelable("historyRecyclerView", historyRecyclerView.layoutManager?.onSaveInstanceState())
+                putParcelable("recommendationRecyclerView", recommendationRecyclerView.layoutManager?.onSaveInstanceState())
                 //putInt("previewViewpager", previewViewpager.currentItem)
             }
 
@@ -153,6 +155,12 @@ class HomeParentItemAdapterPreview(
             }
             state.getSafeParcelable<Parcelable>("bookmarkRecyclerView")?.let { recycle ->
                 bookmarkRecyclerView.layoutManager?.onRestoreInstanceState(recycle)
+            }
+            state.getSafeParcelable<Parcelable>("historyRecyclerView")?.let { recycle ->
+                historyRecyclerView.layoutManager?.onRestoreInstanceState(recycle)
+            }
+            state.getSafeParcelable<Parcelable>("recommendationRecyclerView")?.let { recycle ->
+                recommendationRecyclerView.layoutManager?.onRestoreInstanceState(recycle)
             }
         }
 
@@ -307,6 +315,21 @@ class HomeParentItemAdapterPreview(
             */
         }
 
+        private val historyAdapter = createCardAdapter("historyAdapter")
+        private val recommendationAdapter = createCardAdapter("recommendationAdapter")
+
+        private fun createCardAdapter(adapterName: String) = HomeChildItemAdapter(
+            id = adapterName.hashCode(),
+            nextFocusUp = itemView.nextFocusUpId,
+            nextFocusDown = itemView.nextFocusDownId
+        ) { callback ->
+            if (callback.action != SEARCH_ACTION_SHOW_METADATA) {
+                viewModel.click(callback)
+            } else {
+                (callback.view.context?.getActivity() as? MainActivity)?.loadPopup(callback.card, load = false)
+            }
+        }
+
         private val previewViewpager: ViewPager2 =
             itemView.findViewById(R.id.home_preview_viewpager)
 
@@ -323,6 +346,10 @@ class HomeParentItemAdapterPreview(
         private val bookmarkHolder: View = itemView.findViewById(R.id.home_bookmarked_holder)
         private val bookmarkRecyclerView: RecyclerView =
             itemView.findViewById(R.id.home_bookmarked_child_recyclerview)
+        private val historyHolder: View = itemView.findViewById(R.id.home_history_holder)
+        private val historyRecyclerView: RecyclerView = itemView.findViewById(R.id.home_history_child_recyclerview)
+        private val recommendationHolder: View = itemView.findViewById(R.id.home_recommendation_holder)
+        private val recommendationRecyclerView: RecyclerView = itemView.findViewById(R.id.home_recommendation_child_recyclerview)
 
         private val headProfilePic: ImageView? = itemView.findViewById(R.id.home_head_profile_pic)
         private val headProfilePicCard: View? =
@@ -516,6 +543,14 @@ class HomeParentItemAdapterPreview(
             resumeRecyclerView.adapter = resumeAdapter
             bookmarkRecyclerView.setRecycledViewPool(HomeChildItemAdapter.sharedPool)
             bookmarkRecyclerView.adapter = bookmarkAdapter
+            historyRecyclerView.setRecycledViewPool(HomeChildItemAdapter.sharedPool)
+            historyRecyclerView.adapter = historyAdapter
+            recommendationRecyclerView.setRecycledViewPool(HomeChildItemAdapter.sharedPool)
+            recommendationRecyclerView.adapter = recommendationAdapter
+            resumeRecyclerView.setHasFixedSize(true)
+            bookmarkRecyclerView.setHasFixedSize(true)
+            historyRecyclerView.setHasFixedSize(true)
+            recommendationRecyclerView.setHasFixedSize(true)
 
             resumeRecyclerView.setLinearListLayout(
                 nextLeft = R.id.nav_rail_view,
@@ -526,6 +561,8 @@ class HomeParentItemAdapterPreview(
                 nextLeft = R.id.nav_rail_view,
                 nextRight = FOCUS_SELF
             )
+            historyRecyclerView.setLinearListLayout(nextLeft = R.id.nav_rail_view, nextRight = FOCUS_SELF)
+            recommendationRecyclerView.setLinearListLayout(nextLeft = R.id.nav_rail_view, nextRight = FOCUS_SELF)
 
             fixPaddingStatusbarMargin(topPadding)
 
@@ -750,6 +787,33 @@ class HomeParentItemAdapterPreview(
             }
         }
 
+        private fun updateHistory(items: List<SearchResponse>) {
+            historyHolder.isVisible = items.isNotEmpty()
+            historyAdapter.submitList(items)
+            itemView.findViewById<View>(R.id.home_history_parent_item_title)?.setOnClickListener {
+                viewModel.popup(
+                    HomeViewModel.ExpandableHomepageList(
+                        HomePageList(itemView.context.getString(R.string.recently_watched), items, false),
+                        1, false
+                    ),
+                    deleteCallback = { viewModel.deleteWatchHistory() }
+                )
+            }
+        }
+
+        private fun updateRecommendations(items: List<SearchResponse>) {
+            recommendationHolder.isVisible = items.isNotEmpty()
+            recommendationAdapter.submitList(items)
+            itemView.findViewById<View>(R.id.home_recommendation_parent_item_title)?.setOnClickListener {
+                viewModel.popup(
+                    HomeViewModel.ExpandableHomepageList(
+                        HomePageList(itemView.context.getString(R.string.recommended_for_you), items, false),
+                        1, false
+                    )
+                )
+            }
+        }
+
         private fun updateBookmarks(data: Pair<Boolean, List<SearchResponse>>) {
             val (visible, list) = data
             bookmarkHolder.isVisible = visible
@@ -800,6 +864,8 @@ class HomeParentItemAdapterPreview(
                 observe(viewModel.resumeWatching) {
                     updateResume(it)
                 }
+                observe(viewModel.history) { updateHistory(it) }
+                observe(viewModel.recommendations) { updateRecommendations(it) }
                 observe(viewModel.bookmarks) {
                     updateBookmarks(it)
                 }
@@ -813,6 +879,7 @@ class HomeParentItemAdapterPreview(
                     toggleListHolder?.isGone = visible.isEmpty()
                 }
             }
+            viewModel.loadWatchHistory()
         }
     }
 }
