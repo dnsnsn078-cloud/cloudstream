@@ -6,6 +6,10 @@ on:
       - "custom/**"
   workflow_dispatch:
 
+concurrency:
+  group: custom-cloudstream-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
