@@ -195,8 +195,8 @@ class GeneratorPlayer : FullScreenPlayer() {
     private var preferredAutoSelectSubtitles: String? = null // null means do nothing, "" means none
 
     private fun getSubtitlePreferenceId(): Int? = when (val meta = currentMeta) {
-        is ResultEpisode -> meta.parentId
-        is ExtractorUri -> meta.parentId
+        is ResultEpisode -> meta.id
+        is ExtractorUri -> meta.id ?: meta.parentId
         else -> viewModel.state.generatorState?.id
     }
 
